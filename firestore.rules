@@ -4,7 +4,7 @@ service cloud.firestore {
     match /papers/{document=**} {
       allow read: if true;
       // YOUR_UID = Firebase Authentication > Users > User UID
-      allow write: if request.auth != null && request.auth.uid == "YOUR_UID";
+      allow write: if request.auth != null && request.auth.uid == "xTKG3gW1mbOceBiyn2e2ByQfzMh2";
     }
   }
 }
