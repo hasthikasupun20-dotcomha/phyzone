@@ -169,10 +169,11 @@ function list(){
   box.innerHTML=items.map((x,i)=>`<article class="paper ${x.subject==="Biology"?"bio":SUBJECTS[x.subject]?.length>1?"both":""}" style="animation-delay:${Math.min(i,12)*60}ms"><b>${esc(x.title)}</b><small>${esc(x.subject)}, ${esc(x.year)}, ${esc(x.medium)} medium${x.province?", "+esc(x.province)+" Province":""}</small>${x.parts?`<button class="go" data-view="${esc(x.id)}">View paper</button><button data-save="${esc(x.id)}">Download</button>`:/^https:\/\//.test(x.url)?`<a class="go" href="${esc(x.url)}" target="_blank" rel="noopener">View paper</a>`:""}${adm?`<button data-edit="${esc(x.id)}">Edit</button><button data-del="${esc(x.id)}">Delete</button>`:""}</article>`).join("")||`<p class="note">No papers yet. Add one from the Admin page or change the filters.</p>`;
 }
 function admin(err){
+  if(!live){$("#app").innerHTML=`<h1>Admin</h1><p class="note">Admin is locked. Add your Firebase config to turn on password login.</p>`;return}
   if(!user){$("#app").innerHTML=err+`<h1>Admin login</h1><form id="login"><input name="email" type="email" placeholder="Email" required><input name="pw" type="password" placeholder="Password" required><button class="go">Log in</button></form>`;return}
   const e=papers.find(x=>x.id===editing)||{};
   $("#app").innerHTML=err+`<h1>${editing?"Edit paper":"Add a new paper"}</h1>${live?`<button id="out">Logout</button>`:`<p class="note">Demo mode: papers are saved only in this browser. Add your Firebase config so everyone can see them.</p>`}
-  <form id="add"><input name="title" placeholder="Paper title" value="${esc(e.title)}" required><select name="type" aria-label="Page">${["past","provincial","ministry"].map(k=>`<option value="${k}" ${e.type===k?"selected":""}>${PAGES[k]}</option>`).join("")}</select><select name="subject" aria-label="Subject">${opts(Object.keys(SUBJECTS),e.subject)}</select><input name="year" type="number" min="1990" max="2100" placeholder="Year" value="${esc(e.year)}" required><select name="medium" aria-label="Medium">${opts(["English","සිංහල","தமிழ்"],e.medium)}</select><select name="province" aria-label="Province"><option value="">Province (for provincial papers)</option>${opts(PROVINCES,e.province)}</select><label>PDF file, up to 10 MB${e.parts?" (leave empty to keep the current file)":""}<input name="file" type="file" accept="application/pdf" ${e.parts||e.url?"":"required"}></label><button class="go">${editing?"Save changes":"Add paper"}</button></form><div class="grid" id="list"></div>`;
+  <form id="add"><input name="title" placeholder="Paper title" value="${esc(e.title)}" required><select name="type" aria-label="Page">${["past","provincial","ministry"].map(k=>`<option value="${k}" ${e.type===k?"selected":""}>${PAGES[k]}</option>`).join("")}</select><select name="subject" aria-label="Subject">${opts(Object.keys(SUBJECTS),e.subject)}</select><input name="year" type="number" min="1990" max="2100" placeholder="Year" value="${esc(e.year)}" required><select name="medium" aria-label="Medium">${opts(["English","සිංහල","தமிழ்"],e.medium)}</select><select name="province" aria-label="Province"><option value="">Province (for provincial papers)</option>${opts(PROVINCES,e.province)}</select><label>PDF file, up to 10 MB${e.parts?" (leave empty to keep the current file)":""}<input name="file" type="file" accept="application/pdf" ${e.parts||e.url?"":"required"}></label><button class="go">${editing?"Save changes":"Add paper"}</button></form>${live?`<details class="note"><summary>Change password</summary><form id="chpw"><input name="cur" type="password" placeholder="Current password" autocomplete="current-password" required><input name="pw" type="password" placeholder="New password (8+ characters)" autocomplete="new-password" minlength="8" required><input name="pw2" type="password" placeholder="New password again" autocomplete="new-password" minlength="8" required><button class="go">Change password</button></form></details>`:""}<div class="grid" id="list"></div>`;
   list();
 }
 
@@ -200,6 +201,15 @@ $("#app").addEventListener("click",async e=>{
 });
 $("#app").addEventListener("submit",async e=>{
   e.preventDefault();const data=Object.fromEntries(new FormData(e.target));error="";
+  if(e.target.id==="chpw"){
+    if(data.pw!==data.pw2){alert("The new passwords do not match.");return}
+    try{
+      await A.reauthenticateWithCredential(auth.currentUser,A.EmailAuthProvider.credential(auth.currentUser.email,data.cur));
+      await A.updatePassword(auth.currentUser,data.pw);
+      e.target.reset();alert("Password changed.");
+    }catch{alert("Could not change the password. Check your current password.")}
+    return;
+  }
   try{
     if(e.target.id==="login"){await A.signInWithEmailAndPassword(auth,data.email,data.pw);return}
     const file=data.file;delete data.file;
